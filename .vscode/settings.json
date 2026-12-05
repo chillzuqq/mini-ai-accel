@@ -1,0 +1,23 @@
+{
+    // Linting: Verilator checks the file every time you save
+    "verilog.linting.linter": "verilator",
+    "verilog.linting.verilator.arguments": "-Wall",
+
+    // Go-to-definition / hover for modules and signals
+    "verilog.ctags.enabled": true,
+    "verilog.ctags.path": "ctags",
+
+    // Editor hygiene for HDL
+    "editor.insertSpaces": true,
+    "editor.tabSize": 4,
+    "editor.detectIndentation": false,
+    "files.trimTrailingWhitespace": true,
+    "files.insertFinalNewline": true,
+    "files.eol": "\n",
+    "[verilog]": {
+        "editor.rulers": [100]
+    },
+    "[systemverilog]": {
+        "editor.rulers": [100]
+    }
+}

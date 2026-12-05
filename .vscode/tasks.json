@@ -1,0 +1,31 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Lint current file (Verilator)",
+            "type": "shell",
+            "command": "verilator --lint-only -Wall ${file}",
+            "problemMatcher": [],
+            "group": "build"
+        },
+        {
+            "label": "Simulate MAC (Icarus)",
+            "type": "shell",
+            "command": "mkdir -p build && iverilog -g2012 -Wall -o build/sim tb/tb_mac.v rtl/mac.v && cd build && vvp sim",
+            "problemMatcher": [],
+            "group": { "kind": "build", "isDefault": true }
+        },
+        {
+            "label": "Open waveform (GTKWave)",
+            "type": "shell",
+            "command": "gtkwave build/tb_mac.vcd &",
+            "problemMatcher": []
+        },
+        {
+            "label": "Quick synthesis + cell count (Yosys)",
+            "type": "shell",
+            "command": "yosys -q -p 'read_verilog -sv rtl/mac.v; synth -top mac; stat'",
+            "problemMatcher": []
+        }
+    ]
+}

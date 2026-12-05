@@ -1,0 +1,15 @@
+# Simulation outputs
+build/
+*.vcd
+*.fst
+*.vvp
+sim
+obj_dir/
+
+# OpenLane run outputs (keep only the final GDS/screenshots you copy into docs/)
+openlane/runs/
+
+# Editor / OS
+tags
+.DS_Store
+Thumbs.db
