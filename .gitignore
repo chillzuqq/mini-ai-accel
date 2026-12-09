@@ -13,3 +13,6 @@ openlane/runs/
 tags
 .DS_Store
 Thumbs.db
+
+# Windows download metadata (appears when copying files into WSL)
+*:Zone.Identifier
