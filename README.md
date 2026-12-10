@@ -2,7 +2,7 @@
 
 A signed **INT8 multiply-accumulate (MAC) unit**, the core building block of neural-network accelerators such as Google's TPU, designed in Verilog, verified with a self-checking testbench, and taken through a complete **RTL-to-GDS** flow on the open-source **SkyWater SKY130** process using **OpenLane**.
 
-> 🚧 **Work in progress.** The specification is complete; RTL, verification and layout are in progress. See [Status](#status).
+> 🚧 **Work in progress.** Specification, RTL and verification are complete (all tests pass); the physical layout is in progress. See [Status](#status).
 
 ---
 
@@ -52,8 +52,8 @@ Production inference hardware runs this in 8-bit integers with a 32-bit accumula
 | # | Milestone | Target | Status |
 |---|---|---|---|
 | M1 | Spec written; toolchain installed; OpenLane example runs end to end | 6 Dec 2026 | ✅ Done |
-| M2 | MAC RTL passes ≥ 10,000 random vectors + directed corner cases | 13 Dec 2026 | ⏳ In progress |
-| M3 | First GDS layout of the MAC | 20 Dec 2026 | ⬜ |
+| M2 | MAC RTL passes ≥ 10,000 random vectors + directed corner cases | 13 Dec 2026 | ✅ Done |
+| M3 | First GDS layout of the MAC | 20 Dec 2026 | ⏳ In progress |
 | M4 | Timing-clean, measured, documented; tagged `v1.0` | 27 Dec 2026 | ⬜ |
 | — | *Stretch:* 4×4 systolic array of MAC processing elements | — | ⬜ |
 
@@ -81,7 +81,7 @@ Sign-off target: 0 DRC errors, clean LVS, no antenna violations, non-negative se
 mini-ai-accel/
 ├── spec.md          # Design specification and rationale
 ├── rtl/             # Verilog source (mac.v)
-├── tb/              # Self-checking testbench (tb_mac.v)
+├── tb/              # Self-checking testbench (tb_mac.v) and GTKWave layout (tb_mac.gtkw)
 ├── openlane/        # OpenLane configuration (config.json)
 └── docs/            # Block diagram, layout screenshots, reports
 ```
@@ -111,12 +111,14 @@ sudo apt install -y git make python3 iverilog gtkwave verilator yosys klayout
 ```
 plus [OpenLane](https://github.com/The-OpenROAD-Project/OpenLane) installed per its README.
 
-### Simulate
+### Lint and simulate
+Run from the repository root:
 ```bash
-verilator --lint-only -Wall rtl/mac.v
-iverilog -g2012 -o sim tb/tb_mac.v rtl/mac.v && vvp sim
-gtkwave tb_mac.vcd
+verilator --lint-only -Wall rtl/mac.v                       # expect no output (0 warnings)
+iverilog -g2012 -o sim tb/tb_mac.v rtl/mac.v && vvp sim     # expect PASS on the last lines
+gtkwave tb_mac.vcd tb/tb_mac.gtkw &                         # opens zoomed on test T3
 ```
+The saved GTKWave layout shows operands and accumulator in signed decimal and the current test name as text. To inspect T6 (reset priority), set the view to 595–670 ns.
 
 ### Run the physical flow
 ```bash
@@ -126,13 +128,28 @@ make mount
 ```
 The final layout appears in `designs/mac/runs/<run>/results/final/gds/`.
 
-*These commands will be finalised and tested as each milestone lands.*
+*The lint and simulation commands are tested. The physical-flow commands will be finalised at M3.*
 
 ---
 
 ## Verification approach
 
-The testbench keeps an independent 64-bit golden model and compares the DUT's `acc` and `valid` against it **every cycle**. Coverage includes ≥ 10,000 random cycles and directed tests for: the −128 × −128 = 2¹⁴ corner, simultaneous `clr` + `en`, clear-only, idle hold, reset during accumulation, and the exact overflow boundary (131,071 maximum products). Details in [`spec.md` §7](spec.md#7-verification-plan).
+The testbench keeps an independent 64-bit golden model and compares the DUT's `acc` and `valid` against it **every cycle**. Directed tests also check values copied directly from the spec, so the golden model is cross-checked too. Details in [`spec.md` §7](spec.md#7-verification-plan).
+
+| Test | Checks | Result |
+|---|---|---|
+| T1 | 20,000 biased-random cycles (fixed seed 2026) | ✅ |
+| T2 | Sign handling, incl. the −128 × −128 = 2¹⁴ corner and negative products in the accumulate path | ✅ |
+| T3 | `clr` + `en` in the same cycle restarts with no idle cycle | ✅ |
+| T4 | Clear only | ✅ |
+| T5 | Hold for 25 cycles with changing inputs; `valid` stays 0 | ✅ |
+| T6 | Reset has priority over `clr`/`en`, and is synchronous (checked mid-cycle) | ✅ |
+| T7 | Exact overflow boundary: 131,071 products reach 2³¹ − 16,384, the next one wraps to −2³¹ | ✅ |
+| T8 | Example waveform from spec §4.3 | ✅ |
+
+**Result:** 151,140 cycles checked, 0 errors, `PASS`. Verilator `-Wall` lint is clean.
+
+The testbench was also run against six deliberately broken versions of the MAC (unsigned accumulator, swapped clear/hold, wrong `valid`, asynchronous reset, wrong reset priority, restart loading 0). It reported `FAIL` for every one, which shows the tests can actually catch these bugs.
 
 ---
 

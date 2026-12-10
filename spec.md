@@ -5,7 +5,7 @@
 | **Author** | Faiq Varian Gamal Hasan |
 | **Version** | 0.1 (draft, 5 Dec 2026) |
 | **Target** | SkyWater SKY130, `sky130_fd_sc_hd` standard cells, OpenLane RTL-to-GDS flow |
-| **Status** | Spec frozen for v1.0; RTL not started |
+| **Status** | Spec frozen for v1.0; RTL and verification complete (M2); layout in progress (M3) |
 
 ---
 
@@ -253,7 +253,7 @@ Power figures are OpenLane/OpenROAD estimates with default switching activity, n
 
 ## 10. Done criteria (from project plan)
 
-- [ ] Testbench passes ≥ 10,000 random vectors plus all directed tests T2 to T8
+- [x] Testbench passes ≥ 10,000 random vectors plus all directed tests T2 to T8
 - [ ] GDS with 0 DRC errors and clean LVS
 - [ ] Positive timing slack at the reported fmax
 - [ ] README that a stranger can follow to reproduce
