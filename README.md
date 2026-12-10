@@ -2,7 +2,7 @@
 
 A signed **INT8 multiply-accumulate (MAC) unit**, the core building block of neural-network accelerators such as Google's TPU, designed in Verilog, verified with a self-checking testbench, and taken through a complete **RTL-to-GDS** flow on the open-source **SkyWater SKY130** process using **OpenLane**.
 
-> 🚧 **Work in progress.** Specification, RTL and verification are complete (all tests pass); the physical layout is in progress. See [Status](#status).
+> 🚧 **Work in progress.** Specification, RTL, verification and a sign-off-clean layout (0 DRC, LVS clean, 0 antenna, positive slack at 50 MHz) are complete. The fmax sweep and final measurements are in progress. See [Status](#status).
 
 ---
 
@@ -53,25 +53,54 @@ Production inference hardware runs this in 8-bit integers with a 32-bit accumula
 |---|---|---|---|
 | M1 | Spec written; toolchain installed; OpenLane example runs end to end | 6 Dec 2026 | ✅ Done |
 | M2 | MAC RTL passes ≥ 10,000 random vectors + directed corner cases | 13 Dec 2026 | ✅ Done |
-| M3 | First GDS layout of the MAC | 20 Dec 2026 | ⏳ In progress |
-| M4 | Timing-clean, measured, documented; tagged `v1.0` | 27 Dec 2026 | ⬜ |
+| M3 | First GDS layout of the MAC | 20 Dec 2026 | ✅ Done |
+| M4 | Timing-clean, measured, documented; tagged `v1.0` | 27 Dec 2026 | ⏳ In progress |
 | — | *Stretch:* 4×4 systolic array of MAC processing elements | — | ⬜ |
 
 ---
 
 ## Results
 
-*To be filled in at M4.*
+### Layout
+
+![MAC v1.0 layout in KLayout](docs/layout_v1.png)
+
+*MAC v1.0 on SkyWater SKY130 (`sky130_fd_sc_hd`), die 139 × 150 µm, 50 MHz clock target. Final GDS: [`gds/mac.gds`](gds/mac.gds).*
+
+### Sign-off at 50 MHz (`CLOCK_PERIOD = 20` ns)
+
+| Check | Target | Result |
+|---|---|---|
+| DRC (Magic) | 0 | ✅ 0 |
+| LVS (Netgen) | clean | ✅ clean |
+| Antenna | 0 violations | ✅ 0 pin / 0 net |
+| Setup slack | ≥ 0 | ✅ +8.74 ns |
+| Hold slack | ≥ 0 | ✅ +0.32 ns |
+
+The first run had 2 antenna violations: two input-buffer nets ended up 6 % and 24 % over the met1 limit after detailed routing. Raising `GRT_ANT_MARGIN` to 30 and enabling heuristic diode insertion fixed both, with no change in cell count or area. OpenLane also reports one max-fanout warning: a clock-tree buffer drives 11 flip-flops against a limit of 10. It has no slew or capacitance violations and timing passes, so it is noted but not treated as a sign-off failure.
+
+### Metrics
 
 | Metric | v1.0 (1-stage) | v1.1 (2-stage) |
 |---|---|---|
-| Cell count | | |
-| Core area (µm²) | | |
-| fmax (MHz) | | |
-| Power @ fmax (mW, tool estimate) | | |
-| Energy per MAC (pJ) | | |
+| Cell count (after synthesis) | 672 | |
+| Core area (µm²) | 16,348 | |
+| Die area (mm²) | 0.0209 | |
+| fmax (MHz) | *M4 sweep* | |
+| Power @ fmax (mW, tool estimate) | *M4* | |
+| Energy per MAC (pJ) | *M4* | |
 
-Sign-off target: 0 DRC errors, clean LVS, no antenna violations, non-negative setup and hold slack.
+### How big is the multiplier?
+
+Yosys synthesis mapped to `sky130_fd_sc_hd` cells, before place-and-route:
+
+| Block | Cells | Cell area (µm²) | Share |
+|---|---|---|---|
+| Full MAC | 626 | 4,785 | 100 % |
+| 8×8 signed multiplier alone | 294 | 2,380 | ≈ 50 % |
+| MAC without the multiplier (32-bit adder, 33 flip-flops, muxes) | 297 | 2,238 | ≈ 47 % |
+
+A single 8×8 multiplier costs as much area as the rest of the MAC combined. SKY130 has no hard multiplier, so it is built from gates, and its size grows roughly with the square of the operand width. This is one concrete reason accelerators use INT8. (OpenLane's 672 cells include the I/O and timing buffers it adds on top.)
 
 ---
 
@@ -82,7 +111,8 @@ mini-ai-accel/
 ├── spec.md          # Design specification and rationale
 ├── rtl/             # Verilog source (mac.v)
 ├── tb/              # Self-checking testbench (tb_mac.v) and GTKWave layout (tb_mac.gtkw)
-├── openlane/        # OpenLane configuration (config.json)
+├── openlane/        # OpenLane configuration (config.json); run outputs go to openlane/runs/ (not committed)
+├── gds/             # Final sign-off-clean layout (mac.gds)
 └── docs/            # Block diagram, layout screenshots, reports
 ```
 
@@ -121,14 +151,28 @@ gtkwave tb_mac.vcd tb/tb_mac.gtkw &                         # opens zoomed on te
 The saved GTKWave layout shows operands and accumulator in signed decimal and the current test name as text. To inspect T6 (reset priority), set the view to 595–670 ns.
 
 ### Run the physical flow
+OpenLane's `make mount` mounts your home directory into the container, so the flow can run directly on this repo's `openlane/` folder; no copying is needed. The config points at `rtl/mac.v` through `dir::../rtl/mac.v`.
 ```bash
-# from your OpenLane directory, with this repo's openlane/ folder copied to designs/mac
-make mount
-./flow.tcl -design mac
+cd ~/OpenLane            # your OpenLane checkout
+make mount               # opens a shell inside the OpenLane container
+./flow.tcl -design /absolute/path/to/mini-ai-accel/openlane -tag p20ns
 ```
-The final layout appears in `designs/mac/runs/<run>/results/final/gds/`.
+Use the absolute path to the repo. Look for `[SUCCESS]: Flow complete.` at the end. Results go to `openlane/runs/p20ns/`:
 
-*The lint and simulation commands are tested. The physical-flow commands will be finalised at M3.*
+| What | Where |
+|---|---|
+| Final GDS | `results/final/gds/mac.gds` |
+| DRC / LVS / antenna summary | `reports/manufacturability.rpt` |
+| Worst setup and hold slack | `reports/signoff/*-rcx_sta.summary.rpt` |
+| All metrics (cells, area, …) | `reports/metrics.csv` |
+
+View the layout with SKY130 layer colours:
+```bash
+klayout -l ~/.ciel/sky130A/libs.tech/klayout/tech/sky130A.lyp openlane/runs/p20ns/results/final/gds/mac.gds
+```
+(`~/.ciel` is OpenLane's default PDK location; change it if your `PDK_ROOT` is elsewhere.)
+
+*These are the commands used to produce the results above.*
 
 ---
 

@@ -5,7 +5,7 @@
 | **Author** | Faiq Varian Gamal Hasan |
 | **Version** | 0.1 (draft, 5 Dec 2026) |
 | **Target** | SkyWater SKY130, `sky130_fd_sc_hd` standard cells, OpenLane RTL-to-GDS flow |
-| **Status** | Spec frozen for v1.0; RTL and verification complete (M2); layout in progress (M3) |
+| **Status** | Spec frozen for v1.0; RTL, verification (M2) and sign-off-clean layout at 50 MHz (M3) complete; fmax sweep in progress (M4) |
 
 ---
 
@@ -176,6 +176,8 @@ a, b input   → 8×8 multiplier → sign-extend → 32-bit adder → mux → ac
 
 The expected critical path is **multiplier + adder in one cycle**. SKY130 standard cells have no hard multiplier, so Yosys builds it from gates (AND gates + adder tree), and it's expected to dominate cell count. I'll check that with `yosys stat` before running place-and-route.
 
+**Result (Yosys, mapped to `sky130_fd_sc_hd`):** full MAC = 626 cells / 4,785 µm²; the 8×8 signed multiplier alone = 294 cells / 2,380 µm² (≈ 50 %); the rest of the MAC (32-bit adder, 33 flip-flops, muxes) = 297 cells / 2,238 µm² (≈ 47 %). The multiplier is the single largest block, about as big as everything else combined.
+
 ### 6.3 Planned improvement (v1.1, optional): 2-stage pipeline
 
 Register `product` between the multiplier and the adder:
@@ -254,7 +256,7 @@ Power figures are OpenLane/OpenROAD estimates with default switching activity, n
 ## 10. Done criteria (from project plan)
 
 - [x] Testbench passes ≥ 10,000 random vectors plus all directed tests T2 to T8
-- [ ] GDS with 0 DRC errors and clean LVS
+- [x] GDS with 0 DRC errors and clean LVS
 - [ ] Positive timing slack at the reported fmax
 - [ ] README that a stranger can follow to reproduce
 
